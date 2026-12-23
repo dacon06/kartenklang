@@ -8,6 +8,10 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,23 +24,43 @@ final class Library {
 
     private final Context ctx;
     private final SharedPreferences auto, manual;
+    private final Map<String, String> videos = new HashMap<>();
 
     Library(Context c) {
         ctx = c.getApplicationContext();
         auto = ctx.getSharedPreferences("auto", 0);
         manual = ctx.getSharedPreferences("manual", 0);
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(ctx.getAssets().open("videos.csv"), StandardCharsets.UTF_8))) {
+            for (String l; (l = r.readLine()) != null; ) {
+                String[] f = l.split(";");
+                if (f.length == 2) videos.put(f[0], f[1]);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
+
+    /** Video zur Karte, falls keine Musikdatei da ist. Ein selbst eingefügter Link hat Vorrang vor allem. */
+    String video(String nr) {
+        String s = manual.getString(nr, "");
+        if (s.startsWith("yt:")) return s.substring(3);
+        return uri(nr) == null ? videos.get(nr) : null;
+    }
+
+    void setVideo(String nr, String id) { manual.edit().putString(nr, "yt:" + id).apply(); }
+
+    boolean ready(String nr) { return uri(nr) != null || video(nr) != null; }
 
     Uri uri(String nr) {
         String s = manual.getString(nr, auto.getString(nr, null));
-        return s == null ? null : Uri.parse(s);
+        return s == null || s.startsWith("yt:") ? null : Uri.parse(s);
     }
 
     void set(String nr, Uri u) { manual.edit().putString(nr, u.toString()).apply(); }
 
     int count(List<Song> songs) {
         int n = 0;
-        for (Song s : songs) if (uri(s.nr) != null) n++;
+        for (Song s : songs) if (ready(s.nr)) n++;
         return n;
     }
 

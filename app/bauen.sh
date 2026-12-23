@@ -1,6 +1,7 @@
 #!/bin/bash
 # Baut und signiert die APK ohne Gradle. Aufruf im Projektordner: bash app/bauen.sh <Version, z. B. 1.0> <Versionsnummer, z. B. 1>
 set -e
+[ -d sdk/tools ] || { echo "Bitte im Projektordner mit dem Ordner sdk ausfuehren"; exit 1; }
 export MSYS2_ARG_CONV_EXCL='*'
 V=${1:?Version fehlt}; C=${2:?Versionsnummer fehlt}
 S="/c/Program Files/Android/Android Studio"; J="$S/jbr/bin"; T=sdk/tools/android-14; L=sdk/platform/android-34/android.jar
@@ -8,6 +9,7 @@ Z=app/build/zxing.jar; B=app/build/apk; K=app/signatur
 rm -rf $B; mkdir -p $B/classes $B/dex $K
 cp "$S/plugins/android/lib/core-3.5.0.jar" $Z
 if [ ! -f $K/kartenklang.jks ]; then
+  [ "$C" = 1 ] || { echo "Signaturschluessel fehlt: Updates brauchen den alten Schluessel"; exit 1; }
   head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > $K/passwort.txt
   "$J/keytool" -genkeypair -keystore $K/kartenklang.jks -storepass:file $K/passwort.txt -alias app -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Kartenklang"
 fi

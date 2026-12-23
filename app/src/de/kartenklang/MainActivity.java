@@ -7,6 +7,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
@@ -21,6 +25,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -30,7 +35,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class MainActivity extends Activity implements Scanner.Listener {
+public final class MainActivity extends Activity implements Scanner.Listener, SensorEventListener {
     private static final int BG = 0xFF14161F, CARD = 0xFF232735, ACCENT = 0xFFFFC857, TEXT = 0xFFF4F4F6, DIM = 0xFFA3A8B8;
     private static final int PICK_FOLDER = 1, PICK_FILE = 2, ASK_CAMERA = 3;
 
@@ -42,6 +47,9 @@ public final class MainActivity extends Activity implements Scanner.Listener {
     private Song current;
     private boolean revealed, scanning;
     private MediaPlayer player;
+    private YouTube tube;
+    private boolean down;
+    private String tubeError;
     private AudioFocusRequest focus;
     private Scanner scanner;
     private TextView hint;
@@ -70,16 +78,87 @@ public final class MainActivity extends Activity implements Scanner.Listener {
 
     // ---------- Bildschirme ----------
 
+    /** Verdeckte Runde mit YouTube: Der Player läuft nur, solange das Handy auf dem Bildschirm liegt. */
+    private void turnOver() {
+        screen = Screen.PLAY;
+        LinearLayout v = column();
+        if (tubeError != null) {
+            v.addView(text("Das Video zu Karte " + current.nr + " läuft gerade nicht.", 24, TEXT, true));
+            v.addView(text(tubeError, 16, DIM, false));
+        } else {
+            v.addView(text(tube == null ? "Handy umdrehen" : "Welches Jahr? Welcher Song?", 30, ACCENT, true));
+            v.addView(text(tube == null ? "Leg es mit dem Bildschirm nach unten auf den Tisch. Dann startet der Song."
+                    : "Zum Weiterhören wieder umdrehen.", 18, TEXT, false));
+        }
+        v.addView(space(36));
+        v.addView(button("Aufdecken", tubeError == null, this::revealVideo));
+        if (tubeError != null) v.addView(button("Nächste Karte", true, this::scan));
+        setContentView(v);
+    }
+
+    private void showPlayer() {
+        if (tube == null) {
+            try {
+                tube = new YouTube(this, library.video(current.nr), code -> {
+                    tubeError = code.equals("netz") ? "Hat das Handy Internet?" : "Unter „Songs zuordnen“ kannst du einen anderen Link eintragen. (Fehler " + code + ")";
+                    if (!revealed) turnOver();
+                });
+            } catch (IOException | RuntimeException e) {
+                tubeError = "Auf diesem Handy fehlt „Android System WebView“.";
+                turnOver();
+                return;
+            }
+        }
+        detach();
+        setContentView(tube);
+        tube.play();
+    }
+
+    private void revealVideo() {
+        revealed = true;
+        LinearLayout v = column();
+        v.addView(text(current.year, 72, ACCENT, true));
+        v.addView(text(current.title, 28, TEXT, true));
+        v.addView(text(current.artist, 20, DIM, false));
+        v.addView(space(20));
+        if (tube != null && tubeError == null) {
+            detach();
+            v.addView(tube, new LinearLayout.LayoutParams(-1, dp(220)));
+            tube.allowLinks();
+            tube.play();
+            v.addView(space(14));
+            v.addView(button("Von vorn", false, () -> { if (tube != null) tube.restart(); }));
+        }
+        v.addView(button("Nächste Karte", true, this::scan));
+        setContentView(v);
+    }
+
+    private void detach() {
+        if (tube.getParent() != null) ((ViewGroup) tube.getParent()).removeView(tube);
+    }
+
+    @Override public void onSensorChanged(SensorEvent e) {
+        float z = e.values[2]; // etwa -9,8, wenn der Bildschirm nach unten zeigt
+        boolean now = down ? z < -7.5f : z < -9f;
+        if (now == down) return;
+        down = now;
+        if (screen != Screen.PLAY || revealed || tubeError != null || current == null || player != null) return;
+        if (down) showPlayer();
+        else if (tube != null) { tube.pause(); turnOver(); }
+    }
+
+    @Override public void onAccuracyChanged(Sensor s, int a) { }
+
     private void home() {
         stop();
         screen = Screen.HOME;
         LinearLayout v = column();
         v.addView(text("Kartenklang", 34, TEXT, true));
         int n = library.count(songs);
-        v.addView(text(n == 0 ? "Wähle zuerst den Ordner mit deiner Musik." : n + " von " + songs.size() + " Songs bereit", 17, DIM, false));
+        v.addView(text(n + " von " + songs.size() + " Songs bereit", 17, DIM, false));
         v.addView(space(36));
         if (n > 0) v.addView(button("Karte scannen", true, this::scan));
-        v.addView(button(n == 0 ? "Musikordner wählen" : "Musikordner neu einlesen", n == 0, this::pickFolder));
+        v.addView(button("Eigene Musik einlesen", false, this::pickFolder));
         v.addView(button("Songs zuordnen", false, this::list));
         if (n > 0) v.addView(text("„Songs zuordnen“ zeigt alle Titel und Jahre.", 14, DIM, false));
         setContentView(v);
@@ -140,12 +219,12 @@ public final class MainActivity extends Activity implements Scanner.Listener {
         TextView head = text("Songs zuordnen", 24, TEXT, true);
         head.setPadding(dp(16), dp(18), dp(16), dp(2));
         v.addView(head);
-        TextView sub = text("Antippen, um eine Datei von Hand zu wählen. Songs ohne Datei stehen oben.", 14, DIM, false);
+        TextView sub = text("Antippen, um eine Datei oder einen YouTube-Link zu wählen. Fehlende Songs stehen oben.", 14, DIM, false);
         sub.setPadding(dp(16), 0, dp(16), dp(10));
         v.addView(sub);
         List<Song> rows = new ArrayList<>();
-        for (Song s : songs) if (library.uri(s.nr) == null) rows.add(s);
-        for (Song s : songs) if (library.uri(s.nr) != null) rows.add(s);
+        for (Song s : songs) if (!library.ready(s.nr)) rows.add(s);
+        for (Song s : songs) if (library.ready(s.nr)) rows.add(s);
         ListView lv = new ListView(this);
         lv.setAdapter(new BaseAdapter() {
             @Override public int getCount() { return rows.size(); }
@@ -154,23 +233,39 @@ public final class MainActivity extends Activity implements Scanner.Listener {
             @Override public View getView(int i, View old, ViewGroup parent) {
                 TextView t = old instanceof TextView ? (TextView) old : text("", 16, TEXT, false);
                 Song s = rows.get(i);
-                boolean ok = library.uri(s.nr) != null;
+                boolean ok = library.ready(s.nr);
                 t.setGravity(Gravity.START);
                 t.setPadding(dp(16), dp(11), dp(16), dp(11));
                 t.setTextColor(ok ? TEXT : ACCENT);
-                t.setText((ok ? "✓  " : "fehlt  ") + s.title + "\n" + s.artist + ", " + s.year + "  (Karte " + s.nr + ")");
+                t.setText((!ok ? "fehlt  " : library.video(s.nr) != null ? "▶  " : "✓  ") + s.title + "\n" + s.artist + ", " + s.year + "  (Karte " + s.nr + ")");
                 return t;
             }
         });
         lv.setOnItemClickListener((p, view, i, id) -> {
             pickFor = rows.get(i).nr;
             listPos = lv.getFirstVisiblePosition();
-            Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
-            open(in, PICK_FILE);
+            new AlertDialog.Builder(this).setTitle(rows.get(i).title)
+                    .setItems(new String[]{"Datei vom Handy", "YouTube-Link einfügen"}, (d, which) -> {
+                        if (which == 0) open(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), PICK_FILE);
+                        else askLink();
+                    }).show();
         });
         v.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
         lv.setSelection(listPos);
         setContentView(v);
+    }
+
+    private void askLink() {
+        EditText in = new EditText(this);
+        in.setHint("https://youtu.be/…");
+        in.setSingleLine(true);
+        new AlertDialog.Builder(this).setTitle("YouTube-Link").setView(in).setNegativeButton("Abbrechen", null)
+                .setPositiveButton("Speichern", (d, w) -> {
+                    String id = YouTube.id(in.getText().toString());
+                    if (id == null) { message("Das ist kein Link zu einem YouTube-Video."); return; }
+                    library.setVideo(pickFor, id);
+                    list();
+                }).show();
     }
 
     // ---------- Scannen ----------
@@ -182,10 +277,14 @@ public final class MainActivity extends Activity implements Scanner.Listener {
         if (s == null) { hint.setText("Das ist keine Karte aus diesem Spiel."); return; }
         Uri u = library.uri(s.nr);
         // Nur die Nummer nennen, sonst wäre der Titel verraten
-        if (u == null) { hint.setText("Für Karte " + s.nr + " fehlt die Musikdatei."); return; }
+        if (!library.ready(s.nr)) { hint.setText("Für Karte " + s.nr + " gibt es noch keinen Song."); return; }
         current = s;
         revealed = false;
-        load(u);
+        if (u != null) { load(u); return; }
+        stop();
+        tubeError = null;
+        turnOver();
+        if (down) showPlayer();
     }
 
     @Override public void onCameraError() {
@@ -244,6 +343,7 @@ public final class MainActivity extends Activity implements Scanner.Listener {
     private void stop() {
         if (scanner != null) { scanner.close(); scanner = null; }
         if (player != null) { player.release(); player = null; }
+        if (tube != null) { detach(); tube.destroy(); tube = null; }
         if (focus != null) { getSystemService(AudioManager.class).abandonAudioFocusRequest(focus); focus = null; }
     }
 
@@ -301,9 +401,22 @@ public final class MainActivity extends Activity implements Scanner.Listener {
         else message("Ohne Kamera kann die App keine Karten scannen. Du kannst sie in den Android-Einstellungen der App erlauben.");
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        SensorManager m = getSystemService(SensorManager.class);
+        Sensor s = m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (s != null) m.registerListener(this, s, SensorManager.SENSOR_DELAY_UI);
+    }
+
+    @Override protected void onPause() {
+        getSystemService(SensorManager.class).unregisterListener(this);
+        super.onPause();
+    }
+
     @Override protected void onStop() {
         super.onStop();
         pause();
+        if (tube != null) { tube.pause(); if (!revealed) { down = false; turnOver(); } }
         if (screen == Screen.SCAN) home(); // Kamera freigeben
     }
 
