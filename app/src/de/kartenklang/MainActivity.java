@@ -89,6 +89,9 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
             v.addView(text(tube == null ? "Handy umdrehen" : "Welches Jahr? Welcher Song?", 30, ACCENT, true));
             v.addView(text(tube == null ? "Leg es mit dem Bildschirm nach unten auf den Tisch. Dann startet der Song."
                     : "Zum Weiterhören wieder umdrehen.", 18, TEXT, false));
+            if (tube != null && !tube.started()) {
+                v.addView(text("Der Song ist noch nicht gestartet (Status " + tube.last() + "). Dreh das Handy noch einmal um und warte kurz.", 15, DIM, false));
+            }
         }
         v.addView(space(36));
         v.addView(button("Aufdecken", tubeError == null, this::revealVideo));
@@ -112,6 +115,12 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
         detach();
         setContentView(tube);
         tube.play();
+        YouTube t = tube;
+        t.postDelayed(() -> {
+            if (tube != t || t.loaded() || tubeError != null || revealed) return;
+            tubeError = "YouTube antwortet nicht. Hat das Handy Internet?";
+            turnOver();
+        }, 15000);
     }
 
     private void revealVideo() {
@@ -139,7 +148,7 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
 
     @Override public void onSensorChanged(SensorEvent e) {
         float z = e.values[2]; // etwa -9,8, wenn der Bildschirm nach unten zeigt
-        boolean now = down ? z < -7.5f : z < -9f;
+        boolean now = down ? z < -6.5f : z < -8f;
         if (now == down) return;
         down = now;
         if (screen != Screen.PLAY || revealed || tubeError != null || current == null || player != null) return;
@@ -186,6 +195,12 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
         hint.setPadding(dp(16), dp(20), dp(16), dp(28));
         v.addView(hint, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(v);
+        TextView h = hint;
+        h.postDelayed(() -> {
+            if (screen == Screen.SCAN && hint == h && h.getText().toString().startsWith("QR-Code")) {
+                h.setText("Noch kein Code erkannt. Halte die Karte ruhig, sorge für Licht und ändere den Abstand etwas.");
+            }
+        }, 7000);
     }
 
     private void play() {

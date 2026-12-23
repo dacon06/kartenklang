@@ -24,6 +24,9 @@ final class YouTube extends WebView {
 
     private final Listener listener;
     private boolean linksAllowed;
+    /** Letzter gemeldeter Zustand des Players; "1" heißt, der Song lief. */
+    private volatile String last = "lädt";
+    private volatile boolean started, loaded;
 
     YouTube(Context c, String video, Listener l) throws IOException {
         super(c);
@@ -50,9 +53,15 @@ final class YouTube extends WebView {
     void play() { onResume(); evaluateJavascript("play()", null); }
     void pause() { evaluateJavascript("pause()", null); }
     void restart() { evaluateJavascript("restart()", null); }
+    boolean started() { return started; }
+    boolean loaded() { return loaded; }
+    String last() { return last; }
     void allowLinks() { linksAllowed = true; }
 
     @JavascriptInterface public void state(String s) {
+        last = s;
+        loaded = true;
+        if (s.equals("1")) started = true;
         if (s.startsWith("error ")) post(() -> listener.onPlayerError(s.substring(6)));
     }
 

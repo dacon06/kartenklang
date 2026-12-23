@@ -6,12 +6,6 @@ import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
 import android.view.TextureView;
 
-import com.google.zxing.BinaryBitmap;
-import com.google.zxing.PlanarYUVLuminanceSource;
-import com.google.zxing.ReaderException;
-import com.google.zxing.common.HybridBinarizer;
-import com.google.zxing.qrcode.QRCodeReader;
-
 import java.util.List;
 
 /** Kameravorschau, die QR-Codes liest. Nutzt die alte Camera-API: klein und auf allen Geräten vorhanden. */
@@ -20,7 +14,7 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
     interface Listener { void onCode(String text); void onCameraError(); }
 
     private final Listener listener;
-    private final QRCodeReader reader = new QRCodeReader();
+    private final QrDecoder decoder = new QrDecoder();
     private Camera camera;
     private Camera.Size size;
     private volatile boolean busy;
@@ -91,11 +85,8 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
         final byte[] copy = data.clone();
         new Thread(() -> {
             try {
-                String text = reader.decode(new BinaryBitmap(new HybridBinarizer(
-                        new PlanarYUVLuminanceSource(copy, w, h, 0, 0, w, h, false)))).getText();
-                post(() -> { if (camera != null) listener.onCode(text); });
-            } catch (ReaderException | RuntimeException ignored) {
-                // In diesem Bild war kein lesbarer Code
+                String text = decoder.read(copy, w, h);
+                if (text != null) post(() -> { if (camera != null) listener.onCode(text); });
             } finally {
                 busy = false;
             }
