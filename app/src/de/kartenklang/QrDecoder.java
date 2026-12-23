@@ -46,8 +46,8 @@ final class QrDecoder {
                     ResultPoint[] p = r.getResultPoints();
                     float dx = (p[0].getX() + p[2].getX()) / 2 - w / 2f, dy = (p[0].getY() + p[2].getY()) / 2 - h / 2f;
                     if (Math.hypot(dx, dy) < 0.3 * Math.min(w, h)) return r.getText();
-                } catch (ReaderException | RuntimeException ignored) {
-                    // nächster Versuch
+                } catch (ReaderException | IndexOutOfBoundsException | IllegalArgumentException ignored) {
+                    // Kein lesbarer Code. Andere Fehler wären Programmfehler und werden nicht verschluckt.
                 }
             }
             d = half(d, w, h);

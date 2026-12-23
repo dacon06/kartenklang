@@ -1,5 +1,0 @@
--keep public class de.kartenklang.MainActivity { public <init>(); }
--dontobfuscate
--dontwarn **
--keepattributes RuntimeVisibleAnnotations
--keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

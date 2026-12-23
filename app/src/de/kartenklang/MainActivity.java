@@ -302,6 +302,10 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
         if (down) showPlayer();
     }
 
+    @Override public void onScanError(String error) {
+        if (screen == Screen.SCAN) hint.setText("Fehler beim Lesen: " + error);
+    }
+
     @Override public void onCameraError() {
         if (screen == Screen.SCAN) hint.setText("Die Kamera lässt sich nicht öffnen. Benutzt sie gerade eine andere App?");
     }

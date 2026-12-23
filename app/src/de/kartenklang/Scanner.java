@@ -11,7 +11,7 @@ import java.util.List;
 /** Kameravorschau, die QR-Codes liest. Nutzt die alte Camera-API: klein und auf allen Geräten vorhanden. */
 @SuppressWarnings("deprecation")
 final class Scanner extends TextureView implements TextureView.SurfaceTextureListener, Camera.PreviewCallback {
-    interface Listener { void onCode(String text); void onCameraError(); }
+    interface Listener { void onCode(String text); void onScanError(String error); void onCameraError(); }
 
     private final Listener listener;
     private final QrDecoder decoder = new QrDecoder();
@@ -92,6 +92,8 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
             try {
                 String text = decoder.readCenter(copy, w, h, frame);
                 if (text != null) post(() -> { if (camera != null) listener.onCode(text); });
+            } catch (RuntimeException | LinkageError e) {
+                post(() -> listener.onScanError(e.toString()));
             } finally {
                 busy = false;
             }
