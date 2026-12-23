@@ -189,7 +189,7 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
         g.setStroke(dp(4), ACCENT);
         g.setCornerRadius(dp(18));
         frame.setBackground(g);
-        v.addView(frame, new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.CENTER));
+        v.addView(frame, new FrameLayout.LayoutParams(dp(Scanner.FRAME_DP), dp(Scanner.FRAME_DP), Gravity.CENTER));
         hint = text("QR-Code der Karte in den Rahmen halten", 17, TEXT, true);
         hint.setBackgroundColor(0xB014161F);
         hint.setPadding(dp(16), dp(20), dp(16), dp(28));
@@ -198,7 +198,7 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
         TextView h = hint;
         h.postDelayed(() -> {
             if (screen == Screen.SCAN && hint == h && h.getText().toString().startsWith("QR-Code")) {
-                h.setText("Noch kein Code erkannt. Halte die Karte ruhig, sorge für Licht und ändere den Abstand etwas.");
+                h.setText("Noch kein Code erkannt. Nur ein Code soll im Rahmen sein und ihn gut ausfüllen. Halte das Handy ruhig.");
             }
         }, 7000);
     }

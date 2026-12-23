@@ -18,6 +18,9 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
     private Camera camera;
     private Camera.Size size;
     private volatile boolean busy;
+    private volatile int frameInImage = 400;
+    /** Kantenlänge des gelben Rahmens auf dem Bildschirm in dp. */
+    static final int FRAME_DP = 250;
 
     Scanner(Context c, Listener l) {
         super(c);
@@ -39,7 +42,7 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
             Camera.Parameters p = camera.getParameters();
             size = null;
             for (Camera.Size s : p.getSupportedPreviewSizes()) {
-                if (s.width > 1300) continue;
+                if (s.width > 1920) continue;
                 if (size == null || s.width * s.height > size.width * size.height) size = s;
             }
             if (size == null) size = p.getPreviewSize();
@@ -65,6 +68,7 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
         if (size == null || getWidth() == 0) return;
         float vw = getWidth(), vh = getHeight(), pw = size.height, ph = size.width;
         float k = Math.max(vw / pw, vh / ph);
+        frameInImage = Math.round(FRAME_DP * getResources().getDisplayMetrics().density / k);
         Matrix m = new Matrix();
         m.setScale(k * pw / vw, k * ph / vh, vw / 2, vh / 2);
         setTransform(m);
@@ -82,10 +86,11 @@ final class Scanner extends TextureView implements TextureView.SurfaceTextureLis
         if (busy || data == null || size == null) return;
         busy = true;
         final int w = size.width, h = size.height;
+        final int frame = frameInImage;
         final byte[] copy = data.clone();
         new Thread(() -> {
             try {
-                String text = decoder.read(copy, w, h);
+                String text = decoder.readCenter(copy, w, h, frame);
                 if (text != null) post(() -> { if (camera != null) listener.onCode(text); });
             } finally {
                 busy = false;
