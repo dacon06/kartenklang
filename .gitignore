@@ -1,0 +1,6 @@
+build/
+signatur/
+sdk/
+*.apk
+*.pdf
+*.jks

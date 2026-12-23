@@ -1,0 +1,3 @@
+-keep public class de.kartenklang.MainActivity { public <init>(); }
+-dontobfuscate
+-dontwarn **
