@@ -102,7 +102,7 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
     private void showPlayer() {
         if (tube == null) {
             try {
-                tube = new YouTube(this, library.video(current.nr), code -> {
+                tube = new YouTube(this, library.video(current.nr), library.start(current.nr), code -> {
                     tubeError = code.equals("netz") ? "Hat das Handy Internet?" : "Unter „Songs zuordnen“ kannst du einen anderen Link eintragen. (Fehler " + code + ")";
                     if (!revealed) turnOver();
                 });
@@ -252,7 +252,8 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
                 t.setGravity(Gravity.START);
                 t.setPadding(dp(16), dp(11), dp(16), dp(11));
                 t.setTextColor(ok ? TEXT : ACCENT);
-                t.setText((!ok ? "fehlt  " : library.video(s.nr) != null ? "▶  " : "✓  ") + s.title + "\n" + s.artist + ", " + s.year + "  (Karte " + s.nr + ")");
+                t.setText((!ok ? "fehlt  " : library.video(s.nr) != null ? "▶  " : "✓  ") + s.title + "\n" + s.artist + ", " + s.year + "  (Karte " + s.nr + ")"
+                        + (library.video(s.nr) != null && library.start(s.nr) > 0 ? "  ab " + StartTime.format(library.start(s.nr)) : ""));
                 return t;
             }
         });
@@ -260,9 +261,11 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
             pickFor = rows.get(i).nr;
             listPos = lv.getFirstVisiblePosition();
             new AlertDialog.Builder(this).setTitle(rows.get(i).title)
-                    .setItems(new String[]{"Datei vom Handy", "YouTube-Link einfügen"}, (d, which) -> {
+                    .setItems(library.video(pickFor) == null ? new String[]{"Datei vom Handy", "YouTube-Link einfügen"}
+                            : new String[]{"Datei vom Handy", "YouTube-Link einfügen", "Startzeit im Video"}, (d, which) -> {
                         if (which == 0) open(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), PICK_FILE);
-                        else askLink();
+                        else if (which == 1) askLink();
+                        else askStart();
                     }).show();
         });
         v.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -279,6 +282,22 @@ public final class MainActivity extends Activity implements Scanner.Listener, Se
                     String id = YouTube.id(in.getText().toString());
                     if (id == null) { message("Das ist kein Link zu einem YouTube-Video."); return; }
                     library.setVideo(pickFor, id);
+                    library.setStart(pickFor, StartTime.fromLink(in.getText().toString()));
+                    list();
+                }).show();
+    }
+
+    private void askStart() {
+        EditText in = new EditText(this);
+        in.setHint("zum Beispiel 0:35");
+        in.setSingleLine(true);
+        in.setText(StartTime.format(library.start(pickFor)));
+        in.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(this).setTitle("Song beginnt bei").setView(in).setNegativeButton("Abbrechen", null)
+                .setPositiveButton("Speichern", (d, w) -> {
+                    int t = StartTime.parse(in.getText().toString());
+                    if (t < 0) { message("Bitte so eingeben: 0:35"); return; }
+                    library.setStart(pickFor, t);
                     list();
                 }).show();
     }

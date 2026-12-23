@@ -28,7 +28,7 @@ final class YouTube extends WebView {
     private volatile String last = "lädt";
     private volatile boolean started, loaded;
 
-    YouTube(Context c, String video, Listener l) throws IOException {
+    YouTube(Context c, String video, int start, Listener l) throws IOException {
         super(c);
         listener = l;
         setBackgroundColor(0xFF000000);
@@ -47,7 +47,7 @@ final class YouTube extends WebView {
             }
         });
         // YouTube verlangt eine Herkunftsadresse; bei Apps ist das die umgekehrte App-Kennung.
-        loadDataWithBaseURL("https://de.kartenklang", page(c).replace("VIDEO_ID", video), "text/html", "utf-8", null);
+        loadDataWithBaseURL("https://de.kartenklang", page(c).replace("VIDEO_ID", video).replace("START_SECONDS", String.valueOf(start)), "text/html", "utf-8", null);
     }
 
     void play() { onResume(); evaluateJavascript("play()", null); }

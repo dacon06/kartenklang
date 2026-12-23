@@ -1,0 +1,5 @@
+package de.kartenklang;
+public class StartTimeTest { static int bad=0; static void eq(int a,int b,String w){if(a!=b){bad++;System.out.println("FALSCH "+w+": "+a+" statt "+b);}}
+ public static void main(String[] x){ Object[][] p={{"",0},{" 0:35 ",35},{"1:05",65},{"65",65},{"0",0},{"1:5",-1},{"1:75",-1},{"abc",-1},{"-5",-1},{"1:05:00",-1}}; for(Object[] o:p)eq(StartTime.parse((String)o[0]),(int)o[1],"Eingabe "+o[0]);
+  Object[][] l={{"https://youtu.be/z3wTP6smjsg?t=35",35},{"https://youtu.be/z3wTP6smjsg?si=abc&t=65",65},{"https://www.youtube.com/watch?v=z3wTP6smjsg&t=1m5s",65},{"https://www.youtube.com/watch?v=z3wTP6smjsg&t=90s",90},{"https://youtu.be/z3wTP6smjsg",0},{"https://youtu.be/z3wTP6smjsg?list=x&start=12&a=b",12},{"https://youtu.be/z3wTP6smjsg?si=t=5x",0}}; for(Object[] o:l)eq(StartTime.fromLink((String)o[0]),(int)o[1],"Link "+o[0]);
+  for(int i=0;i<4000;i++)eq(StartTime.parse(StartTime.format(i)),i,"hin und zurueck"); System.out.println(bad==0?"STARTZEITEN OK":bad+" Fehler"); System.exit(bad==0?0:1);} }

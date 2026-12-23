@@ -23,17 +23,22 @@ final class Library {
     interface Progress { void at(int done, int total); }
 
     private final Context ctx;
-    private final SharedPreferences auto, manual;
+    private final SharedPreferences auto, manual, starts;
     private final Map<String, String> videos = new HashMap<>();
+    /** Mitgelieferte Startzeiten, Schlüssel wie bei key(). */
+    private final Map<String, Integer> defaults = new HashMap<>();
 
     Library(Context c) {
         ctx = c.getApplicationContext();
         auto = ctx.getSharedPreferences("auto", 0);
         manual = ctx.getSharedPreferences("manual", 0);
+        starts = ctx.getSharedPreferences("starts", 0);
         try (BufferedReader r = new BufferedReader(new InputStreamReader(ctx.getAssets().open("videos.csv"), StandardCharsets.UTF_8))) {
             for (String l; (l = r.readLine()) != null; ) {
                 String[] f = l.split(";");
-                if (f.length == 2) videos.put(f[0], f[1]);
+                if (f.length < 2) continue;
+                videos.put(f[0], f[1]);
+                if (f.length > 2) defaults.put(key(f[0], f[1]), Integer.parseInt(f[2]));
             }
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -48,6 +53,17 @@ final class Library {
     }
 
     void setVideo(String nr, String id) { manual.edit().putString(nr, "yt:" + id).apply(); }
+
+    /** Die Startzeit gehört zu Karte und Video. Bei einem anderen Video gilt sie nicht mehr. */
+    private static String key(String nr, String video) { return nr + ":" + video; }
+
+    int start(String nr) {
+        String k = key(nr, video(nr));
+        Integer d = defaults.get(k);
+        return starts.getInt(k, d == null ? 0 : d);
+    }
+
+    void setStart(String nr, int seconds) { starts.edit().putInt(key(nr, video(nr)), seconds).apply(); }
 
     boolean ready(String nr) { return uri(nr) != null || video(nr) != null; }
 

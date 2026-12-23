@@ -3,9 +3,9 @@
 var player,ready=false,want=true;
 function send(s){ if(window.App) App.state(String(s)); else document.title='state '+s; }
 function onYouTubeIframeAPIReady(){ player=new YT.Player('p',{videoId:'VIDEO_ID',width:'100%',height:'100%',
- playerVars:{autoplay:1,playsinline:1,fs:0,rel:0,origin:location.origin},
+ playerVars:{autoplay:1,playsinline:1,fs:0,rel:0,start:START_SECONDS,origin:location.origin},
  events:{onReady:function(){ready=true; if(want) player.playVideo(); send('ready');},onStateChange:function(e){send(e.data);},onError:function(e){send('error '+e.data);}}}); }
 function play(){want=true; if(ready) player.playVideo();}
 function pause(){want=false; if(ready) player.pauseVideo();}
-function restart(){want=true; if(ready){player.seekTo(0,true); player.playVideo();}}
+function restart(){want=true; if(ready){player.seekTo(START_SECONDS,true); player.playVideo();}}
 </script><script src="https://www.youtube.com/iframe_api" onerror="send('error netz')"></script></body></html>
